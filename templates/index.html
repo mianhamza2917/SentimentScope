@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentimentScope - Sentiment Analysis</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+        .container { max-width: 800px; margin: 0 auto; padding: 2rem 1rem; }
+        h1 { text-align: center; background: linear-gradient(135deg, #8b5cf6, #3b82f6); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.5rem; }
+        .subtitle { text-align: center; color: #94a3b8; margin-bottom: 2rem; }
+        .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .tab { padding: 0.5rem 1.5rem; border-radius: 8px; cursor: pointer; background: #1e293b; border: 1px solid #334155; transition: all 0.2s; }
+        .tab.active { background: linear-gradient(135deg, #8b5cf6, #3b82f6); border: none; }
+        .input-area textarea { width: 100%; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 1rem; border-radius: 8px; font-size: 1rem; resize: vertical; min-height: 120px; outline: none; }
+        .input-area textarea:focus { border-color: #8b5cf6; }
+        .btn { background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: white; border: none; padding: 0.75rem 2rem; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 1rem; }
+        .result { margin-top: 2rem; }
+        .sentiment-badge { display: inline-block; padding: 0.5rem 1.5rem; border-radius: 20px; font-size: 1.2rem; font-weight: 700; }
+        .sentiment-positive { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid #22c55e; }
+        .sentiment-negative { background: rgba(239,68,68,0.2); color: #ef4444; border: 1px solid #ef4444; }
+        .sentiment-neutral { background: rgba(148,163,184,0.2); color: #94a3b8; border: 1px solid #94a3b8; }
+        .score-bar { height: 12px; background: #1e293b; border-radius: 6px; margin: 1rem 0; overflow: hidden; position: relative; }
+        .score-fill { height: 100%; border-radius: 6px; transition: width 0.5s; }
+        .score-positive { background: linear-gradient(90deg, #22c55e, #06b6d4); }
+        .score-negative { background: linear-gradient(90deg, #ef4444, #f59e0b); }
+        .stats { display: flex; gap: 1rem; margin-top: 1rem; }
+        .stat { background: #1e293b; padding: 1rem; border-radius: 8px; flex: 1; text-align: center; }
+        .stat .value { font-size: 1.5rem; font-weight: 700; }
+        .stat .label { font-size: 0.8rem; color: #94a3b8; }
+        .details { margin-top: 1.5rem; }
+        .detail-item { background: #1e293b; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 0.4rem; display: flex; justify-content: space-between; }
+        .detail-positive { color: #22c55e; }
+        .detail-negative { color: #ef4444; }
+        .batch-result { background: #1e293b; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+        .loading { text-align: center; padding: 2rem; color: #94a3b8; }
+        .spinner { border: 3px solid #1e293b; border-top: 3px solid #8b5cf6; border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 1rem; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SentimentScope</h1>
+        <p class="subtitle">NLP-Powered Sentiment Analysis Tool</p>
+        <div class="tabs">
+            <div class="tab active" id="singleTab" onclick="switchTab('single')">Single Text</div>
+            <div class="tab" id="batchTab" onclick="switchTab('batch')">Batch Analysis</div>
+        </div>
+        <div id="singleInput" class="input-area">
+            <textarea id="textInput" placeholder="Enter text to analyze sentiment... e.g., 'This product is absolutely amazing and I love it!'"></textarea>
+            <button class="btn" onclick="analyzeSingle()">Analyze Sentiment</button>
+        </div>
+        <div id="batchInput" class="input-area" style="display:none;">
+            <textarea id="batchInput" placeholder="Enter one text per line..." style="min-height:200px;"></textarea>
+            <button class="btn" onclick="analyzeBatch()">Analyze All</button>
+        </div>
+        <div id="loading" class="loading" style="display:none;">
+            <div class="spinner"></div><p>Analyzing...</p>
+        </div>
+        <div id="result" class="result" style="display:none;"></div>
+    </div>
+    <script>
+        function switchTab(tab) {
+            document.getElementById('singleTab').classList.toggle('active', tab === 'single');
+            document.getElementById('batchTab').classList.toggle('active', tab === 'batch');
+            document.getElementById('singleInput').style.display = tab === 'single' ? 'block' : 'none';
+            document.getElementById('batchInput').style.display = tab === 'batch' ? 'block' : 'none';
+            document.getElementById('result').style.display = 'none';
+        }
+        async function analyzeSingle() {
+            const text = document.getElementById('textInput').value.trim();
+            if (!text) return alert('Please enter some text');
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            try {
+                const res = await fetch('/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text}) });
+                const data = await res.json();
+                displaySingle(data);
+            } catch (err) { alert('Error: ' + err.message); }
+            document.getElementById('loading').style.display = 'none';
+        }
+        function displaySingle(data) {
+            const cls = `sentiment-${data.sentiment}`;
+            const scorePercent = Math.abs(data.score * 100);
+            const scoreClass = data.score >= 0 ? 'score-positive' : 'score-negative';
+            document.getElementById('result').style.display = 'block';
+            document.getElementById('result').innerHTML = `
+                <div style="text-align:center;">
+                    <div class="sentiment-badge ${cls}">${data.sentiment.toUpperCase()}</div>
+                </div>
+                <div class="score-bar"><div class="score-fill ${scoreClass}" style="width:${scorePercent}%"></div></div>
+                <div class="stats">
+                    <div class="stat"><div class="value" style="color:#22c55e">${data.positive_words}</div><div class="label">Positive Words</div></div>
+                    <div class="stat"><div class="value" style="color:#ef4444">${data.negative_words}</div><div class="label">Negative Words</div></div>
+                    <div class="stat"><div class="value" style="color:#06b6d4">${(data.confidence*100).toFixed(0)}%</div><div class="label">Confidence</div></div>
+                </div>
+                <div class="details">
+                    <h3 style="margin-bottom:0.75rem;">Word Analysis</h3>
+                    ${data.details.map(d => `<div class="detail-item"><span>"${d.word}"</span><span class="detail-${d.type.includes('positive') && !d.type.includes('negated') ? 'positive' : 'negative'}">${d.type} (${d.score > 0 ? '+' : ''}${d.score})</span></div>`).join('') || '<p style="color:#94a3b8;">No sentiment-bearing words found.</p>'}
+                </div>`;
+        }
+        async function analyzeBatch() {
+            const text = document.getElementById('batchInput').value.trim();
+            if (!text) return alert('Please enter texts');
+            const texts = text.split('\n').filter(t => t.trim());
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            try {
+                const res = await fetch('/analyze_batch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({texts}) });
+                const data = await res.json();
+                displayBatch(data);
+            } catch (err) { alert('Error: ' + err.message); }
+            document.getElementById('loading').style.display = 'none';
+        }
+        function displayBatch(data) {
+            document.getElementById('result').style.display = 'block';
+            document.getElementById('result').innerHTML = `
+                <div class="stats">
+                    <div class="stat"><div class="value" style="color:#22c55e">${data.summary.positive}</div><div class="label">Positive</div></div>
+                    <div class="stat"><div class="value" style="color:#94a3b8">${data.summary.neutral}</div><div class="label">Neutral</div></div>
+                    <div class="stat"><div class="value" style="color:#ef4444">${data.summary.negative}</div><div class="label">Negative</div></div>
+                </div>
+                <div class="details">
+                    <h3 style="margin-bottom:0.75rem;">Results (${data.summary.total} texts)</h3>
+                    ${data.results.map((r, i) => `<div class="batch-result"><span>Text ${i+1}: ${r.sentiment}</span><span style="color:${r.sentiment==='positive'?'#22c55e':r.sentiment==='negative'?'#ef4444':'#94a3b8'}">${(r.score*100).toFixed(0)}%</span></div>`).join('')}
+                </div>`;
+        }
+    </script>
+</body>
+</html>
